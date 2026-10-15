@@ -1,4 +1,5 @@
 {
+  "id": "OxVp2VSDXnvHSTjd",
   "name": "Eygentic Blog Writing Agent - Flexible Research Input",
   "nodes": [
     {
@@ -93,7 +94,6 @@
       "name": "Ollama Chat Model",
       "credentials": {
         "ollamaApi": {
-          "id": "fXFQ9sojF01QZ1Up",
           "name": "Ollama account"
         }
       }
@@ -367,7 +367,6 @@
       "name": "Call 'Eygentic Research Engine - Tharan'"
     }
   ],
-  "pinData": {},
   "connections": {
     "Receive Brief + Research Agent Output": {
       "main": [
@@ -503,18 +502,11 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
     "availableInMCP": false
   },
-  "versionId": "29a43466-77b7-4f16-b49e-b51edea8458c",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "79e9672d471d7f9ac14ac8c521b8594f5f2a3057001260efb01bbb09203f8390"
-  },
   "nodeGroups": [],
-  "id": "OxVp2VSDXnvHSTjd",
-  "tags": []
+  "description": ""
 }

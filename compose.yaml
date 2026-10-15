@@ -1,0 +1,18 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:?Set your exact existing n8n version in .env}
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    environment:
+      TZ: ${TZ:-Asia/Tokyo}
+      GENERIC_TIMEZONE: ${TZ:-Asia/Tokyo}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./workflows:/workflows:ro
+      - ./.sync-state:/sync-state
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
+    external: true
+    name: ${N8N_DATA_VOLUME:?Set your Docker data volume name in .env}

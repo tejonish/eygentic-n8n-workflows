@@ -1,0 +1,4 @@
+{
+  "composeFile": "compose.local.yaml",
+  "service": "n8n"
+}

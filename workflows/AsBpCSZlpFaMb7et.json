@@ -1,4 +1,5 @@
 {
+  "id": "AsBpCSZlpFaMb7et",
   "name": "Eygentic Research Engine - Tharan",
   "nodes": [
     {
@@ -110,7 +111,6 @@
       "name": "HTTP Request",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "1TKxVI2LXAsSKiJ4",
           "name": "Header Auth account"
         }
       }
@@ -149,7 +149,6 @@
       "name": "Extract Source Content",
       "credentials": {
         "httpHeaderAuth": {
-          "id": "1TKxVI2LXAsSKiJ4",
           "name": "Header Auth account"
         }
       }
@@ -276,7 +275,6 @@
       "notesInFlow": false,
       "credentials": {
         "openRouterApi": {
-          "id": "9gyAYCvTkGH7Qio7",
           "name": "OpenRouter account"
         }
       }
@@ -369,7 +367,6 @@
       "name": "Ollama Chat Model Research",
       "credentials": {
         "ollamaApi": {
-          "id": "fXFQ9sojF01QZ1Up",
           "name": "Ollama account"
         }
       }
@@ -388,20 +385,6 @@
       "name": "Limit"
     }
   ],
-  "pinData": {
-    "When Executed by Another Workflow": [
-      {
-        "json": {
-          "run_id": "BLOG-001",
-          "topic": "Why positive replies fail to become demos",
-          "icp": "Early-stage B2B Customer Support AI startups",
-          "buyer_problem": "Interested prospects do not progress to product demos",
-          "goal": "Identify reasons behind the conversion gap",
-          "cta": "Book a discovery call"
-        }
-      }
-    ]
-  },
   "connections": {
     "When Executed by Another Workflow": {
       "main": [
@@ -636,18 +619,11 @@
       ]
     }
   },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
     "availableInMCP": false
   },
-  "versionId": "b05f9d7e-9925-4eb4-8d4b-dbe3ba0d27b8",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "79e9672d471d7f9ac14ac8c521b8594f5f2a3057001260efb01bbb09203f8390"
-  },
   "nodeGroups": [],
-  "id": "AsBpCSZlpFaMb7et",
-  "tags": []
+  "description": ""
 }

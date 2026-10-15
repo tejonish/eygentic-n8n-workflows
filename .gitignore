@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.sync-state/
+credentials.local.json
+sync.local.json
+compose.local.yaml
+compose.local.yml
+docker-compose.local.yaml
+docker-compose.local.yml
+*.sqlite*
+.n8n/
+n8n_data/
+backups/
+node_modules/
+*.zip
