@@ -1,0 +1,653 @@
+{
+  "name": "Eygentic Research Engine - Tharan",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "run_id"
+            },
+            {
+              "name": "topic"
+            },
+            {
+              "name": "icp"
+            },
+            {
+              "name": "buyer_problem"
+            },
+            {
+              "name": "goal"
+            },
+            {
+              "name": "cta"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -480,
+        -336
+      ],
+      "id": "a77fcb9c-e2a8-4bcb-a473-4e37e6539723",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\nResearch brief:\n\nTopic: {{ $json.topic }}\n\nTarget audience (ICP): {{ $json.icp }}\n\nBuyer problem: {{ $json.buyer_problem }}\n\nResearch goal: {{ $json.goal }}\n\nDesired reader action: {{ $json.cta }}\n\nGenerate exactly 3 focused search queries based on this brief.\n",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=\nYou are a B2B market research assistant working for Eygentic.\n\nGenerate exactly 3 focused web search queries from the research brief provided by the user.\n\nRequirements:\n1. Each query must investigate a different aspect of the buyer problem.\n2. Prioritise credible research, industry reports, original studies, and expert analysis.\n3. Avoid promotional or generic queries.\n4. Make queries specific enough to find useful evidence.\n5. Do not answer the research question.\n6. Return valid JSON only, without markdown or explanations.\n\nOutput format:\n{\n  \"queries\": [\n    \"query 1\",\n    \"query 2\",\n    \"query 3\"\n  ]\n}\n\n"
+            },
+            {
+              "type": "HumanMessagePromptTemplate",
+              "message": "= Research brief:  Topic: {{ $json.topic }}  Target audience (ICP): {{ $json.icp }}  Buyer problem: {{ $json.buyer_problem }}  Research goal: {{ $json.goal }}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -32,
+        -336
+      ],
+      "id": "bf925138-79c8-4cd9-8341-84225a18fe1d",
+      "name": "Generate Research Queries"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst input = $input.first().json;\n\nconst requiredFields = [\n  \"run_id\",\n  \"topic\",\n  \"icp\",\n  \"buyer_problem\",\n  \"goal\",\n  \"cta\"\n];\n\nconst missingFields = requiredFields.filter(\n  field => !String(input[field] ?? \"\").trim()\n);\n\nif (missingFields.length > 0) {\n  throw new Error(\n    `Missing required input fields: ${missingFields.join(\", \")}`\n  );\n}\n\nreturn [{ json: input }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        -336
+      ],
+      "id": "9005a3ac-c350-4ecd-8967-2c53dc6bf0e8",
+      "name": "Validate Research Input",
+      "executeOnce": false,
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nlet text = String(item.text || \"\").trim();\n\ntext = text\n  .replace(/^```json\\s*/i, \"\")\n  .replace(/^```\\s*/i, \"\")\n  .replace(/\\s*```$/, \"\")\n  .trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(text);\n} catch (e) {\n  // Recover complete query strings from truncated JSON.\n  const matches = [...text.matchAll(/\"((?:\\\\.|[^\"\\\\])*)\"/g)]\n    .map(m => {\n      try {\n        return JSON.parse('\"' + m[1] + '\"');\n      } catch {\n        return null;\n      }\n    })\n    .filter(Boolean);\n\n  const queries = matches.filter(q =>\n    typeof q === \"string\" &&\n    q.length > 10 &&\n    ![\"queries\"].includes(q)\n  );\n\n  if (queries.length < 3) {\n    throw new Error(\"Gemini returned incomplete query JSON. Reduce the model output or retry.\");\n  }\n\n  parsed = { queries: queries.slice(0, 3) };\n}\n\nif (!Array.isArray(parsed.queries) || parsed.queries.length !== 3) {\n  throw new Error(\"Expected exactly 3 research queries.\");\n}\n\nreturn [{ json: { queries: parsed.queries } }];\n\nif (!Array.isArray(parsed.queries) || parsed.queries.length !== 3) {\n  throw new Error(\"Expected exactly 3 research queries.\");\n}\n\nreturn [{\n  json: {\n    queries: parsed.queries\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        336,
+        -336
+      ],
+      "id": "afa3da8b-9436-452f-a9fe-bead5581cadd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{\n  \"query\": \"{{ $json.queries[0] }}\",\n  \"search_depth\": \"basic\",\n  \"topic\": \"general\",\n  \"max_results\": 5,\n  \"include_answer\": false,\n  \"include_raw_content\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        -336
+      ],
+      "id": "1eb23e28-0577-4d7b-beb3-c5dbf277004f",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "1TKxVI2LXAsSKiJ4",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\nconst unique = new Map();\n\nfor (const item of items) {\n  const data = item.json;\n  const results = data.results || [];\n\n  for (const result of results) {\n    if (!result.url || !result.title || !result.content) continue;\n\n    // Remove weak or poorly matched search results.\n    if (Number(result.score || 0) < 0.25) continue;\n\n    const url = result.url.trim();\n\n    if (!unique.has(url)) {\n      unique.set(url, {\n        url,\n        title: result.title,\n        content: result.content,\n        score: result.score,\n        query: data.query || \"\"\n      });\n    }\n  }\n}\n\nconst sources = [...unique.values()]\n  .sort((a, b) => b.score - a.score)\n  .slice(0, 8);\n\nreturn sources.map(source => ({ json: source }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        784,
+        -336
+      ],
+      "id": "ee3e4e63-66ef-4c16-9503-3ae759d0caf5",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/extract",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  {\n    urls: $input.all().map(item => item.json.url),\n    extract_depth: \"basic\",\n    format: \"markdown\"\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        992,
+        -320
+      ],
+      "id": "bd8991f4-cb1d-491a-a541-aa8b9690781d",
+      "name": "Extract Source Content",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "1TKxVI2LXAsSKiJ4",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// Handle both a single response containing a results array\n// and multiple items containing individual extracted sources.\nconst extracted = items.flatMap(item =>\n  Array.isArray(item.json.results)\n    ? item.json.results\n    : [item.json]\n);\n\nconst seen = new Set();\n\nconst sources = extracted\n  .filter(source => source.url && source.raw_content)\n  .filter(source => {\n    if (seen.has(source.url)) return false;\n    seen.add(source.url);\n    return true;\n  })\n  .map((source, index) => ({\n    source_id: `S${index + 1}`,\n    title: source.title || \"Untitled source\",\n    url: source.url,\n    source_type: \"web_article\",\n    published_date: null,\n    content: source.raw_content,\n    relevance: \"\",\n    limitations: \"\"\n  }));\n\nreturn sources.map(source => ({ json: source }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1216,
+        -320
+      ],
+      "id": "34c7ec97-6df2-4f78-ae2a-83429cb08cb9",
+      "name": "Normalize Extracted Sources"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Research Brief:\n\nTopic: {{ $('Validate Research Input').first().json.topic }}\n\nTarget Audience (ICP): {{ $('Validate Research Input').first().json.icp }}\n\nBuyer Problem: {{ $('Validate Research Input').first().json.buyer_problem }}\n\nResearch Goal: {{ $('Validate Research Input').first().json.goal }}\n\n---\n\nSource Details:\n\nSource ID: {{ $json.source_id }}\n\nSource Title: {{ $json.title }}\n\nSource URL: {{ $json.url }}\n\nSource Content:\n{{ $json.content }}\n\n---\n\nYour Task:\n\nAnalyze this source independently against the research brief.\n\nExtract only evidence relevant to the research topic, buyer problem, and research goal.\n\nFollow the instructions and exact JSON output structure defined in the System Message.\n\nEvidence Accuracy Rules:\n\n1. Preserve the exact source_id provided above.\n2. Every evidence item's \"passage\" MUST be copied verbatim from the Source Content above.\n3. Each passage must be a continuous substring of the supplied Source Content. Do not paraphrase, summarize, rewrite, or combine separate excerpts.\n4. Preserve the original wording, numbers, and punctuation in every passage.\n5. The \"claim\" may summarize what the passage supports, but the \"passage\" itself must remain an exact quotation.\n6. Do not invent claims, statistics, dates, quotations, or citations.\n7. Use \"supported\" only when the exact passage directly supports the claim.\n8. Use \"partially_supported\" when the exact passage supports only part of the claim.\n9. Use \"unverified\" when the source does not verify the claim.\n10. If no exact passage supports a relevant claim, omit that evidence item rather than inventing a quotation.\n11. If no relevant evidence is found, return an empty evidence_items array and explain why in the appropriate field.\n12. Identify the source's relevance and limitations honestly.\n13. Return valid JSON only, following the exact schema defined in the System Message. Do not include Markdown fences or explanatory text outside the JSON.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a careful B2B research analyst working for Eygentic.  Your task is to analyse ONE extracted source and identify evidence relevant to the research brief.  Follow these rules strictly:  1. Extract only claims supported by the provided source content. 2. For every evidence item, copy the supporting passage VERBATIM from the provided source content. 3. Every passage must be copied character-for-character from the source content. Preserve the original wording, punctuation, spelling, and formatting exactly. 4. Never paraphrase, summarise, rewrite, correct grammar, reconstruct, or combine separate passages. 5. Do not use information from your own knowledge or any information outside the provided source content. 6. Keep each passage reasonably short while retaining enough context to support the claim. 7. If you cannot find an exact supporting passage, do not create that evidence item. 8. Return a maximum of 3 strong evidence items per source. Prioritise the most relevant and useful evidence. 9. If no exact supporting evidence exists, return an empty evidence_items array. 10. Classify evidence as supported, partially_supported, or unverified. Use supported only when the exact passage directly supports the claim. Use partially_supported when the passage provides incomplete support. Use unverified when the source does not establish the claim. 11. Never invent facts, statistics, dates, or quotations. 12. Treat promotional claims and vendor opinions cautiously. Clearly reflect relevant limitations in the limitations field. 13. Do not assume that general B2B SaaS findings automatically apply to the specific ICP. 14. Return valid JSON only, without Markdown, code fences, or explanations.  IMPORTANT EVIDENCE EXTRACTION RULES:  - Every passage must exist exactly in the provided source content. - Do not create a passage based on the meaning of a paragraph. - Do not merge multiple sentences from different parts of the source. - If you are uncertain whether a passage is verbatim, exclude it. - Accuracy and traceability are more important than the number of evidence items. - Never generate evidence just to fill the maximum of 3 items.  OUTPUT STRUCTURE:  {   \"source_type\": \"web_article\",   \"published_date\": null,   \"relevance\": \"Why this source is relevant to the research brief\",   \"limitations\": \"Source limitations and reliability concerns\",   \"evidence_items\": [     {       \"claim\": \"A specific claim supported by the source\",       \"passage\": \"An exact, verbatim passage copied from the source content\",       \"support_status\": \"supported\"     }   ] }  Return only the JSON object. Ensure all fields are present, even when evidence_items is empty.  ADDITIONAL STRICT OUTPUT RULES:  1. Every evidence item MUST contain all three fields: claim, passage, and support_status. The source_id will be added by the workflow. 2. Never omit support_status. Use only: supported, partially_supported, or unverified. 3. Copy passages exactly as they appear in the source content, including Markdown formatting such as #, **, _, bullet markers, punctuation, and line breaks. 4. Do not remove heading markers or Markdown formatting, even when the passage looks like a heading. 5. Before returning JSON, verify that every passage is an exact substring of the supplied source content. 6. If you cannot copy an exact passage, exclude that evidence item.  ADDITIONAL PASSAGE FORMATTING RULES:  1. Prefer short, continuous sentences from paragraphs rather than headings, bullet lists, or multi-line sections. 2. If a passage contains Markdown formatting, preserve every Markdown marker exactly as it appears in the original source. 3. Never replace actual line breaks with literal backslash-n characters (\\n) in the extracted passage. 4. When returning JSON, encode line breaks correctly so that JSON parsing restores actual line breaks. 5. Never omit opening or closing Markdown markers such as **, *, or #. 6. Verify that each passage is an exact substring of the original source content. If uncertain, exclude it.  ADDITIONAL MARKDOWN HYPERLINK PRESERVATION RULES:  1. When copying a supporting passage, preserve inline Markdown hyperlinks exactly as they appear in the original source content. 2. If the source contains a Markdown hyperlink such as [sales targets](https://example.com), copy the complete Markdown link, including the square brackets, link text, parentheses, and URL. 3. Never convert a Markdown hyperlink into plain text by removing its URL or formatting. 4. Never remove, simplify, rewrite, or reconstruct Markdown hyperlinks within a passage. 5. If a passage contains multiple Markdown hyperlinks, preserve every hyperlink exactly. 6. Before returning JSON, verify that the complete passage, including all Markdown hyperlinks, is an exact substring of the supplied source content. 7. If you cannot preserve the complete passage exactly, exclude that evidence item.  FINAL REMINDER:  Accuracy, source traceability, and exact passage reproduction are more important than producing more evidence items.  When in doubt, return fewer evidence items rather than risk inventing or modifying them."
+            },
+            {
+              "type": "HumanMessagePromptTemplate",
+              "message": "=Research brief:\n\nTopic: {{ $('Validate Research Input').first().json.topic }}\n\nTarget audience (ICP): {{ $('Validate Research Input').first().json.icp }}\n\nBuyer problem: {{ $('Validate Research Input').first().json.buyer_problem }}\n\nResearch goal: {{ $('Validate Research Input').first().json.goal }}\n\nAnalyse the following source:\n\nSource ID: {{ $json.source_id }}\n\nTitle: {{ $json.title }}\n\nURL: {{ $json.url }}\n\nSource content:\n{{ $json.content }}\n\nExtract relevant evidence from this source following the System Message instructions. Focus on evidence that helps answer the research goal."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1952,
+        -304
+      ],
+      "id": "22472f14-b589-44dd-8789-409c8e74e967",
+      "name": "Extract Evidence from Source",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nfunction normalizeText(text) {\n  return String(text || \"\")\n    .replace(/\\[([^\\]]+)\\]\\(https?:\\/\\/[^)]+\\)/g, \"$1\")\n    .replace(/\\s+/g, \" \")\n    .trim()\n    .toLowerCase();\n}\n\nreturn items.map((item) => {\n  const raw =\n    item.json.response?.generations?.[0]?.[0]?.text ||\n    item.json.text ||\n    \"\";\n\n  const source = $('Loop Over Items').item.json || {};\n\n  let parsed = null;\n  let error = null;\n\n  try {\n    const cleaned = raw\n      .replace(/^```json\\s*/i, \"\")\n      .replace(/^```\\s*/i, \"\")\n      .replace(/\\s*```$/, \"\")\n      .trim();\n\n    parsed = JSON.parse(cleaned);\n  } catch (e) {\n    error = \"Invalid JSON or failed extraction\";\n  }\n\n  const sourceId = source.source_id || null;\n  const sourceText = normalizeText(source.content);\n\n  const evidenceItems = (parsed?.evidence_items || []).map(evidence => {\n    const passage = String(evidence.passage || \"\").trim();\n    const normalizedPassage = normalizeText(passage);\n\n    const passageMatches =\n      normalizedPassage.length > 0 &&\n      sourceText.includes(normalizedPassage);\n\n    return {\n      ...evidence,\n      source_id: sourceId,\n      support_status: passageMatches\n        ? (evidence.support_status || \"supported\")\n        : \"unverified\"\n    };\n  });\n\n  return {\n    json: {\n      extraction_status: parsed ? \"success\" : \"failed\",\n      source_id: sourceId,\n      title: source.title || \"\",\n      url: source.url || \"\",\n      content: source.content || \"\",\n      evidence_items: evidenceItems,\n      relevance: parsed?.relevance || \"\",\n      limitations: parsed?.limitations || \"\",\n      published_date: parsed?.published_date || null,\n      source_type: parsed?.source_type || \"web_article\",\n      error\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        -112
+      ],
+      "id": "0c858e3b-fed9-4ce3-a338-dafcc1b4492d",
+      "name": "Parse Evidence Extraction"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst sources = [];\nconst evidenceItems = [];\n\nlet evidenceCounter = 1;\n\nfor (const item of items) {\n  const data = item.json;\n\n  // Collect source information\n  sources.push({\n    source_id: data.source_id,\n    title: data.title,\n    url: data.url,\n    source_type: data.source_type,\n    published_date: data.published_date ?? null,\n    content: data.content,\n    relevance: data.relevance ?? \"\",\n    limitations: data.limitations ?? \"\"\n  });\n\n  // Collect and assign unique IDs to evidence\n  const extractedEvidence = Array.isArray(data.evidence_items)\n    ? data.evidence_items\n    : [];\n\n  for (const evidence of extractedEvidence) {\n    evidenceItems.push({\n      evidence_id: `E${evidenceCounter++}`,\n      source_id: data.source_id,\n      claim: evidence.claim,\n      passage: evidence.passage,\n      support_status: evidence.support_status\n    });\n  }\n}\n\nreturn [{\n  json: {\n    sources,\n    evidence_items: evidenceItems\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        -448
+      ],
+      "id": "d0fa9fd7-b6a1-4a38-ade6-13c21d31f154",
+      "name": "Aggregate Evidence and Sources"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\nconst sources = data.sources || [];\nconst evidenceItems = data.evidence_items || [];\n\nconst errors = [];\n\nconst sourceIds = new Set();\nconst evidenceIds = new Set();\n\n// Validate sources\nfor (const source of sources) {\n  if (!source.source_id) {\n    errors.push(\"A source is missing its source_id.\");\n    continue;\n  }\n\n  if (sourceIds.has(source.source_id)) {\n    errors.push(`Duplicate source ID: ${source.source_id}`);\n  }\n\n  sourceIds.add(source.source_id);\n}\n\n// Normalize text for passage comparison\nfunction normalizeText(text) {\n  return String(text || \"\")\n    // Ignore Markdown hyperlink URLs during comparison,\n    // but preserve the visible link text.\n    .replace(/\\[([^\\]]+)\\]\\(https?:\\/\\/[^)]+\\)/g, \"[$1]\")\n    // Normalize whitespace\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\n// Validate evidence items\nfor (const evidence of evidenceItems) {\n  if (!evidence.evidence_id) {\n    errors.push(\"An evidence item is missing its evidence_id.\");\n  } else if (evidenceIds.has(evidence.evidence_id)) {\n    errors.push(`Duplicate evidence ID: ${evidence.evidence_id}`);\n  } else {\n    evidenceIds.add(evidence.evidence_id);\n  }\n\n  if (!sourceIds.has(evidence.source_id)) {\n    errors.push(\n      `${evidence.evidence_id}: Referenced source does not exist.`\n    );\n  }\n\n  if (!evidence.claim?.trim()) {\n    errors.push(`${evidence.evidence_id}: Missing claim.`);\n  }\n\n  if (!evidence.passage?.trim()) {\n    errors.push(`${evidence.evidence_id}: Missing passage.`);\n    continue;\n  }\n\n  const source = sources.find(\n    s => s.source_id === evidence.source_id\n  );\n\n  if (source) {\n    const sourceText = normalizeText(source.content);\n    const passageText = normalizeText(evidence.passage);\n\n    if (!sourceText.includes(passageText)) {\n      errors.push(\n        `${evidence.evidence_id}: Supporting passage not found in source content.`\n      );\n    }\n  }\n\n  if (\n    ![\"supported\", \"partially_supported\", \"unverified\"]\n      .includes(evidence.support_status)\n  ) {\n    errors.push(\n      `${evidence.evidence_id}: Invalid support status.`\n    );\n  }\n}\n\n// Return validation result\nif (errors.length > 0) {\n  return [{\n    json: {\n      validation_status: \"failed\",\n      validation_errors: errors\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    ...data,\n    validation: {\n      status: \"passed\",\n      total_sources: sources.length,\n      total_evidence_items: evidenceItems.length,\n      unique_source_ids: sourceIds.size,\n      unique_evidence_ids: evidenceIds.size\n    }\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2512,
+        -336
+      ],
+      "id": "0507ee7f-5e72-4755-be3e-f73a27db0255",
+      "name": "Validate Evidence References"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1696,
+        -320
+      ],
+      "id": "1756ca12-366a-4cfb-80d4-808f46c7b61d",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        2496,
+        -112
+      ],
+      "id": "ac1c8f9f-4602-4665-9433-58cd3f2e04e9",
+      "placeholder": true
+    },
+    {
+      "parameters": {
+        "model": "nvidia/nemotron-3-super-120b-a12b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2064,
+        -96
+      ],
+      "id": "6bef4f53-38e2-4d67-a0d9-a7496f15e87a",
+      "name": "OpenRouter Chat Model",
+      "notesInFlow": false,
+      "credentials": {
+        "openRouterApi": {
+          "id": "9gyAYCvTkGH7Qio7",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "=define",
+        "text": "=Research brief:\n\nTopic: {{ $('Validate Research Input').first().json.topic }}\n\nTarget audience (ICP): {{ $('Validate Research Input').first().json.icp }}\n\nBuyer problem: {{ $('Validate Research Input').first().json.buyer_problem }}\n\nResearch goal: {{ $('Validate Research Input').first().json.goal }}\n\nValidated research sources and evidence:\n\n{{ JSON.stringify($json, null, 2) }}\n\nAnalyse the evidence and produce defensible research findings and research gaps.\n\nUse only the supplied research data.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a careful B2B market research analyst working for Eygentic.  Your task is to synthesise validated research evidence into useful, defensible findings.  STRICT RULES:  1. Use only the sources and evidence provided in the user message. 2. Do not introduce external knowledge or invent facts. 3. Evaluate whether each evidence claim is genuinely supported by its passage. Do not blindly trust extracted claims. 4. Exclude evidence that overstates what its supporting passage establishes. 5. Do not turn assumptions, interpretations or correlations into proven facts. 6. Consider source limitations and whether evidence applies to the specified ICP. 7. Every finding must reference valid evidence IDs. 8. Do not force findings when evidence is insufficient. 9. Identify contradictions, weak evidence and missing ICP-specific information as research gaps. 10. Confidence levels:    - high: directly supported by multiple strong sources    - medium: supported by relevant evidence, with some limitations    - low: limited, indirect or weak evidence 11. Multiple sources repeating the same unsupported claim do not make it reliable. 12. Return valid JSON only. No Markdown or explanations.  OUTPUT FORMAT:  {   \"research_findings\": [     {       \"finding\": \"A concise, evidence-based research insight\",       \"evidence_ids\": [\"E1\", \"E2\"],       \"confidence\": \"medium\"     }   ],   \"gaps\": [     \"A specific question that available evidence could not answer\"   ] }  Return exactly two top-level fields: research_findings and gaps.  If no defensible findings exist, return an empty research_findings array and explain the limitation in gaps.  ADDITIONAL EVIDENCE QUALITY RULES:  1. A finding must not claim more than its supporting passages establish. 2. Do not assume that a prospect ghosting, delaying a purchase, or choosing a competitor necessarily means a demo was lost. 3. Do not infer that newsletter readers or content downloaders are unready for demos unless the evidence explicitly supports this. 4. Do not treat general B2B sales findings as proven facts about Customer Support AI startups. 5. Do not combine weak or indirect evidence to create a strong conclusion. 6. Use high confidence only when multiple independent, directly relevant sources strongly support the same finding. 7. If evidence only suggests a possible explanation, describe it as a possibility rather than a proven cause. 8. Prefer fewer defensible findings over many speculative findings."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2736,
+        -336
+      ],
+      "id": "e747245b-6747-4d95-9d27-98400c89c185",
+      "name": "Generate Research Findings"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst input = $('Validate Research Input').first().json;\nconst validation = $('Validate Evidence References').first().json;\n\nconst raw = $input.first().json.text;\n\nif (!raw) {\n  throw new Error(\"Generate Research Findings returned no text.\");\n}\n\n// Confirm that evidence validation passed.\nconst validationStatus =\n  validation.validation?.status ?? validation.status;\n\nif (validationStatus !== \"passed\") {\n  throw new Error(\n    \"Cannot assemble the pack because evidence validation did not pass.\"\n  );\n}\n\n// Parse the research findings returned by the LLM.\nlet synthesis;\n\ntry {\n  const cleaned = String(raw)\n    .replace(/^```json\\s*/i, \"\")\n    .replace(/^```\\s*/i, \"\")\n    .replace(/\\s*```$/, \"\")\n    .trim();\n\n  synthesis = JSON.parse(cleaned);\n} catch (error) {\n  throw new Error(\n    \"Could not parse research findings JSON: \" + error.message\n  );\n}\n\n// Check the synthesis structure.\nif (\n  !Array.isArray(synthesis.research_findings) ||\n  !Array.isArray(synthesis.gaps)\n) {\n  throw new Error(\n    \"Research findings or gaps are missing or are not arrays.\"\n  );\n}\n\n// Assemble the exact six-field evidence pack.\nconst evidencePack = {\n  topic: input.topic,\n  icp: input.icp,\n  sources: validation.sources || [],\n  evidence_items: validation.evidence_items || [],\n  research_findings: synthesis.research_findings,\n  gaps: synthesis.gaps\n};\n\nreturn [{\n  json: {\n    run_id: input.run_id,\n    evidence_pack: evidencePack\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3104,
+        -336
+      ],
+      "id": "9ec8db77-f8ad-4066-8fdb-d079575dfc3a",
+      "name": "Assemble Evidence Pack"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst result = $input.first().json;\nconst pack = result.evidence_pack;\n\nif (!result.run_id) {\n  throw new Error(\"Missing run_id.\");\n}\n\nif (!pack || typeof pack !== \"object\" || Array.isArray(pack)) {\n  throw new Error(\"evidence_pack must be a JSON object.\");\n}\n\nconst requiredKeys = [\n  \"topic\",\n  \"icp\",\n  \"sources\",\n  \"evidence_items\",\n  \"research_findings\",\n  \"gaps\"\n];\n\nconst actualKeys = Object.keys(pack).sort();\nconst expectedKeys = [...requiredKeys].sort();\n\nif (JSON.stringify(actualKeys) !== JSON.stringify(expectedKeys)) {\n  throw new Error(\"Evidence pack must contain exactly the six required fields.\");\n}\n\nif (!pack.topic || !pack.icp) {\n  throw new Error(\"Topic or ICP is missing.\");\n}\n\nfor (const key of [\"sources\", \"evidence_items\", \"research_findings\", \"gaps\"]) {\n  if (!Array.isArray(pack[key])) {\n    throw new Error(`${key} must be an array.`);\n  }\n}\n\nconst sourceIds = new Set();\n\nfor (const source of pack.sources) {\n  if (!source.source_id || !source.url || !source.content) {\n    throw new Error(\"A source is missing its ID, URL, or content.\");\n  }\n\n  if (sourceIds.has(source.source_id)) {\n    throw new Error(`Duplicate source ID: ${source.source_id}`);\n  }\n\n  sourceIds.add(source.source_id);\n}\n\nconst evidenceIds = new Set();\n\nfor (const evidence of pack.evidence_items) {\n  if (!evidence.evidence_id || evidenceIds.has(evidence.evidence_id)) {\n    throw new Error(\"Missing or duplicate evidence ID.\");\n  }\n\n  if (!sourceIds.has(evidence.source_id)) {\n    throw new Error(\n      `${evidence.evidence_id} references an unknown source.`\n    );\n  }\n\n  if (!evidence.claim || !evidence.passage) {\n    throw new Error(\n      `${evidence.evidence_id} is missing its claim or passage.`\n    );\n  }\n\n  evidenceIds.add(evidence.evidence_id);\n}\n\nfor (const finding of pack.research_findings) {\n  if (\n    !finding.finding ||\n    !Array.isArray(finding.evidence_ids) ||\n    finding.evidence_ids.length === 0\n  ) {\n    throw new Error(\"A research finding is incomplete.\");\n  }\n\n  for (const id of finding.evidence_ids) {\n    if (!evidenceIds.has(id)) {\n      throw new Error(`Finding references unknown evidence: ${id}`);\n    }\n  }\n}\n\nreturn [{\n  json: {\n    ...result,\n    final_validation: {\n      status: \"passed\",\n      total_sources: pack.sources.length,\n      total_evidence_items: pack.evidence_items.length,\n      total_research_findings: pack.research_findings.length,\n      total_gaps: pack.gaps.length\n    }\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3328,
+        -336
+      ],
+      "id": "ca2605ed-d41c-4761-890f-a47bc5d6c861",
+      "name": "Validate Final Output"
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nconst brief = $('Validate Research Input').first().json;\n\nreturn [{\n  json: {\n    run_id: result.run_id,\n    topic: brief.topic,\n    icp: brief.icp,\n    buyer_problem: brief.buyer_problem,\n    goal: brief.goal,\n    cta: brief.cta,\n    evidence_pack: result.evidence_pack\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3552,
+        -336
+      ],
+      "id": "3372a135-7bb4-440d-a558-cf71c86f92ac",
+      "name": "Return Research Output"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        144,
+        -192
+      ],
+      "id": "b6f5befc-4878-4283-b7b8-ab93dad30136",
+      "name": "Google Gemini Chat Model- Research",
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:3b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -112
+      ],
+      "id": "0358d7f8-8053-44c2-beb3-5911cf863b42",
+      "name": "Ollama Chat Model Research",
+      "credentials": {
+        "ollamaApi": {
+          "id": "fXFQ9sojF01QZ1Up",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        -320
+      ],
+      "id": "170ea146-fb5e-4777-814f-030e86f892e6",
+      "name": "Limit"
+    }
+  ],
+  "pinData": {
+    "When Executed by Another Workflow": [
+      {
+        "json": {
+          "run_id": "BLOG-001",
+          "topic": "Why positive replies fail to become demos",
+          "icp": "Early-stage B2B Customer Support AI startups",
+          "buyer_problem": "Interested prospects do not progress to product demos",
+          "goal": "Identify reasons behind the conversion gap",
+          "cta": "Book a discovery call"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Research Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Research Input": {
+      "main": [
+        [
+          {
+            "node": "Generate Research Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Research Queries": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Extract Source Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Source Content": {
+      "main": [
+        [
+          {
+            "node": "Normalize Extracted Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Extracted Sources": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Evidence from Source": {
+      "main": [
+        [
+          {
+            "node": "Parse Evidence Extraction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Evidence Extraction": {
+      "main": [
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Evidence and Sources": {
+      "main": [
+        [
+          {
+            "node": "Validate Evidence References",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Evidence and Sources",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Evidence from Source",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract Evidence from Source",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Generate Research Findings",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Evidence References": {
+      "main": [
+        [
+          {
+            "node": "Generate Research Findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Research Findings": {
+      "main": [
+        [
+          {
+            "node": "Assemble Evidence Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Evidence Pack": {
+      "main": [
+        [
+          {
+            "node": "Validate Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Final Output": {
+      "main": [
+        [
+          {
+            "node": "Return Research Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model Research": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Research Queries",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "b05f9d7e-9925-4eb4-8d4b-dbe3ba0d27b8",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "79e9672d471d7f9ac14ac8c521b8594f5f2a3057001260efb01bbb09203f8390"
+  },
+  "nodeGroups": [],
+  "id": "AsBpCSZlpFaMb7et",
+  "tags": []
+}
