@@ -5,10 +5,12 @@ What this is
 
 Eygentic's n8n workflows for automated content, plus a small sync tool so the team can edit, review and share workflows through GitHub.
 
-Blog Writing Agent: researches a topic, drafts, critiques and revises it, then sends it for human review. It cut research and drafting from ~8 hours to 7–12 minutes per blog, and we published 15 blogs in one week.
-Research Engine: the research step the blog agent calls.
-Sync tool (scripts/sync.mjs): one-command export and import between local n8n (Docker) and GitHub, with offline tests and no credentials in the repo.
-Stack: n8n, OpenRouter, NVIDIA Nemotron, Tavily, Node.js, Docker
+- **Blog Writing Agent:** researches a topic, drafts, critiques and revises it, then sends it for human review. It cut research and drafting from ~8 hours to 7–12 minutes per blog, and we published 15 blogs in one week.
+- **Research Engine:** the research step the blog agent calls.
+- **Sync tool (`scripts/sync.mjs`):** one-command export and import between local n8n (Docker) and GitHub, with offline tests and no credentials in the repo.
+- **Stack:** n8n, OpenRouter, NVIDIA Nemotron, Tavily, Node.js, Docker,ollama
+
+<img width="100%" alt="Blog Writing Agent workflow" src="https://github.com/user-attachments/assets/aaf027a5-3916-4644-96bd-83bdafaf3656" />
 
 Edit workflows in your own n8n, export them with one command, and share changes
 through GitHub. Import reviewed changes with one command. No manual JSON
@@ -83,8 +85,7 @@ node --test tests/sync.test.mjs
 ```
 
 Tests cover actual repository workflow definitions and the sync logic with a
-simulated Docker transport. Docker and a running n8n instance were unavailable
-when this setup was prepared. Test on a disposable local instance using your
+simulated Docker transport. Test on a disposable local instance using your
 exact n8n version before applying it to important workflows.
 
 This tool targets a single-main development instance. It does not sync
@@ -102,14 +103,3 @@ handling, recovery, and implementation details.
   describes exported credential references and potentially sensitive fields.
 - [Docker Compose mounts](https://docs.docker.com/reference/compose-file/services/#volumes)
   explains bind mounts.
-
-### Community Wisdom: [The Best Workflow for Collaborating on a Shared GitHub Repository](https://dev.to/msnmongare/the-best-workflow-for-collaborating-on-a-shared-github-repository-2f5j)
-
-> **Source**: [Sospeter Mong'are](https://dev.to/msnmongare)
-> **Tags**: `github`, `git`, `webdev`, `beginners`
->
-> The author recommends fetching changes before work, feature branches, and pull
-> requests. That supports the collaboration routine here; it does not validate
-> this repository's n8n integration.
->
-> [Read Full Discussion](https://dev.to/msnmongare/the-best-workflow-for-collaborating-on-a-shared-github-repository-2f5j)
