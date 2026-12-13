@@ -2,6 +2,7 @@
 
 
 What this is
+
 Eygentic's n8n workflows for automated content, plus a small sync tool so the team can edit, review and share workflows through GitHub.
 
 Blog Writing Agent: researches a topic, drafts, critiques and revises it, then sends it for human review. It cut research and drafting from ~8 hours to 7–12 minutes per blog, and we published 15 blogs in one week.
