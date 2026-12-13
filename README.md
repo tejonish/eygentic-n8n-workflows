@@ -1,5 +1,13 @@
 # Eygentic n8n workflows
 
+What this is
+Eygentic's n8n workflows for automated content, plus a small sync tool so the team can edit, review and share workflows through GitHub.
+
+Blog Writing Agent: researches a topic, drafts, critiques and revises it, then sends it for human review. It cut research and drafting from ~8 hours to 7–12 minutes per blog, and we published 15 blogs in one week.
+Research Engine: the research step the blog agent calls.
+Sync tool (scripts/sync.mjs): one-command export and import between local n8n (Docker) and GitHub, with offline tests and no credentials in the repo.
+Stack: n8n, OpenRouter, NVIDIA Nemotron, Tavily, Node.js, Docker
+
 Edit workflows in your own n8n, export them with one command, and share changes
 through GitHub. Import reviewed changes with one command. No manual JSON
 downloads or uploads are needed after setup.
